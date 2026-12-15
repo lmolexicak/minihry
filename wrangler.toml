@@ -1,0 +1,10 @@
+name = "minihry"
+compatibility_date = "2026-03-01"
+
+routes = [
+  { pattern = "minihry.olexicak.link", custom_domain = true }
+]
+
+[assets]
+directory = "./public"
+not_found_handling = "single-page-application"

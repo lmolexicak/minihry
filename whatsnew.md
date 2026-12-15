@@ -1,0 +1,3 @@
+# Čo je nové — Minihry
+
+- **v1.0 (2026-12-15):** Prvé vydanie offline PWA herného kufríka **Minihry** (`minihry.olexicak.link`) s tromi pokojnými hrami: **Piškvorky+** (`3×3`, `5×5`, `7×7`, 1–3 hráči, bot Korytnačka/Líška/Sova), **Logik — Tajný kód** (3/4/5 pozícií, 1–2 hráči, tvarové symboly) a **Mini Sudoku** (`4×4` a `6×6`, čísla aj obrázkové symboly, garantované jediné riešenie), vrátane jemných Web Audio zvukov, voliteľnej pripomienky oddychu očí a 100 % offline Service Workera.
