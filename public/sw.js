@@ -1,4 +1,4 @@
-const CACHE_NAME = 'minihry-v1';
+const CACHE_NAME = 'minihry-v2';
 
 const PRECACHE_ASSETS = [
   '/',
@@ -7,8 +7,8 @@ const PRECACHE_ASSETS = [
   '/favicon.svg',
   '/icons/icon-192.png',
   '/icons/icon-512.png',
-  '/css/style.css?v=1',
-  '/js/app.js?v=1',
+  '/css/style.css?v=2',
+  '/js/app.js?v=2',
   '/js/storage.js',
   '/js/sound.js',
   '/js/icons-svg.js',

@@ -236,7 +236,7 @@ export function mountTicTacToe(container, { onGameCompleted }) {
       </div>
 
       <div class="ttt-board-wrap">
-        <div class="ttt-board size-${state.size}" role="grid" aria-label="Hracia doska ${state.size} krát ${state.size}">
+        <div class="ttt-board size-${state.size}" style="--board-size:${state.size}" role="grid" aria-label="Hracia doska ${state.size} krát ${state.size}">
           ${cellsHtml}
         </div>
       </div>
