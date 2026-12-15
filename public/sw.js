@@ -1,8 +1,7 @@
-const CACHE_NAME = 'minihry-v2';
+const CACHE_NAME = 'minihry-v4';
 
 const PRECACHE_ASSETS = [
   '/',
-  '/index.html',
   '/manifest.webmanifest',
   '/favicon.svg',
   '/icons/icon-192.png',
@@ -19,6 +18,17 @@ const PRECACHE_ASSETS = [
   '/js/games/sudoku-engine.js',
   '/js/games/sudoku-ui.js'
 ];
+
+function cleanResponse(response) {
+  if (!response || !response.redirected) {
+    return response;
+  }
+  return new Response(response.body, {
+    status: response.status,
+    statusText: response.statusText,
+    headers: response.headers
+  });
+}
 
 self.addEventListener('install', (event) => {
   event.waitUntil(
@@ -49,18 +59,16 @@ self.addEventListener('fetch', (event) => {
 
   if (request.mode === 'navigate') {
     event.respondWith(
-      caches.match('/index.html').then((cached) => {
-        if (cached) return cached;
-        return fetch(request)
-          .then((response) => {
-            if (response && response.ok) {
-              const copy = response.clone();
-              caches.open(CACHE_NAME).then((cache) => cache.put('/index.html', copy));
-            }
-            return response;
-          })
-          .catch(() => caches.match('/'));
-      })
+      fetch(request)
+        .then((res) => {
+          if (res && res.ok) {
+            const copy = cleanResponse(res.clone());
+            caches.open(CACHE_NAME).then((cache) => cache.put('/', copy));
+            return cleanResponse(res);
+          }
+          return caches.match('/').then((cached) => (cached ? cleanResponse(cached) : cleanResponse(res)));
+        })
+        .catch(() => caches.match('/').then(cleanResponse))
     );
     return;
   }
@@ -68,17 +76,12 @@ self.addEventListener('fetch', (event) => {
   event.respondWith(
     caches.match(request).then((cached) => {
       if (cached) return cached;
-      return caches.match(request, { ignoreSearch: true }).then((fallbackCached) => {
-        if (fallbackCached) return fallbackCached;
-        return fetch(request)
-          .then((response) => {
-            if (response && response.ok) {
-              const copy = response.clone();
-              caches.open(CACHE_NAME).then((cache) => cache.put(request, copy));
-            }
-            return response;
-          })
-          .catch(() => caches.match('/index.html'));
+      return fetch(request).then((res) => {
+        if (res && res.ok && res.type === 'basic' && !res.redirected) {
+          const copy = res.clone();
+          caches.open(CACHE_NAME).then((cache) => cache.put(request, copy));
+        }
+        return res;
       });
     })
   );
