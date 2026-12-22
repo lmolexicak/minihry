@@ -41,6 +41,15 @@ export function mountSudoku(container, { onGameCompleted }) {
     ? saved
     : createFreshSudokuState(4, 'easy', 'numbers');
   let completionNotified = Boolean(state.completed);
+  let hintTargetIndex = -1;
+  let mediumCheckActive = false;
+  let mediumCheckMessage = '';
+
+  function clearTransientFeedback() {
+    hintTargetIndex = -1;
+    mediumCheckActive = false;
+    mediumCheckMessage = '';
+  }
 
   function persist() {
     saveGameState(STORAGE_ID, state);
@@ -49,6 +58,102 @@ export function mountSudoku(container, { onGameCompleted }) {
   function startNewGame(size = state.size, difficulty = state.difficulty) {
     state = createFreshSudokuState(size, difficulty, state.displayMode);
     completionNotified = false;
+    clearTransientFeedback();
+    persist();
+    render();
+  }
+
+  function countMissingInUnits(board, size, idx) {
+    const { boxRows, boxCols } = getBoxDimensions(size);
+    const row = Math.floor(idx / size);
+    const col = idx % size;
+    const startR = Math.floor(row / boxRows) * boxRows;
+    const startC = Math.floor(col / boxCols) * boxCols;
+    const missing = new Set();
+
+    for (let c = 0; c < size; c++) {
+      const i = row * size + c;
+      if (board[i] === 0) missing.add(i);
+    }
+    for (let r = 0; r < size; r++) {
+      const i = r * size + col;
+      if (board[i] === 0) missing.add(i);
+    }
+    for (let r = startR; r < startR + boxRows; r++) {
+      for (let c = startC; c < startC + boxCols; c++) {
+        const i = r * size + c;
+        if (board[i] === 0) missing.add(i);
+      }
+    }
+    return missing.size;
+  }
+
+  function pickHintTarget() {
+    const sel = state.selectedIndex;
+    if (
+      sel >= 0 &&
+      state.puzzle[sel] === 0 &&
+      (state.board[sel] === 0 || state.board[sel] !== state.solution[sel])
+    ) {
+      return sel;
+    }
+
+    let bestIdx = -1;
+    let bestMissing = Infinity;
+    for (let i = 0; i < state.board.length; i++) {
+      if (state.puzzle[i] === 0 && state.board[i] === 0) {
+        const missingCount = countMissingInUnits(state.board, state.size, i);
+        if (missingCount < bestMissing) {
+          bestMissing = missingCount;
+          bestIdx = i;
+        }
+      }
+    }
+    if (bestIdx !== -1) return bestIdx;
+
+    for (let i = 0; i < state.board.length; i++) {
+      if (state.puzzle[i] === 0 && state.board[i] !== state.solution[i]) {
+        return i;
+      }
+    }
+    return -1;
+  }
+
+  function finalizeBoardUpdate(board, history, selectedIndex, isHintFill) {
+    const completed = isSolved(board, state.size);
+    const isFull = board.every((v) => v !== 0);
+
+    state = {
+      ...state,
+      board,
+      selectedIndex,
+      history,
+      completed
+    };
+
+    if (completed) {
+      mediumCheckActive = false;
+      mediumCheckMessage = '';
+      playMarimbaWin();
+      if (!completionNotified) {
+        completionNotified = true;
+        onGameCompleted();
+      }
+    } else if (state.difficulty === 'medium' && isFull) {
+      const conflicts = findConflicts(board, state.size);
+      if (conflicts.size > 0) {
+        mediumCheckActive = true;
+        mediumCheckMessage = 'Skús sa pozrieť na zvýraznené miesta — niekde sa symbol opakuje.';
+      }
+      playSoftClick();
+    } else {
+      if (isHintFill) {
+        playHintChime();
+      } else {
+        playWoodTap();
+      }
+    }
+
     persist();
     render();
   }
@@ -61,87 +166,76 @@ export function mountSudoku(container, { onGameCompleted }) {
     const prevValue = state.board[idx];
     if (prevValue === newValue) return;
 
+    clearTransientFeedback();
+
     const board = state.board.slice();
     board[idx] = newValue;
     const history = [...state.history, { idx, prevValue }];
-    const completed = isSolved(board, state.size);
 
-    state = {
-      ...state,
-      board,
-      history,
-      completed
-    };
+    finalizeBoardUpdate(board, history, state.selectedIndex, false);
+  }
 
-    if (completed) {
+  function checkMediumBoard() {
+    if (state.completed || state.difficulty !== 'medium') return;
+    hintTargetIndex = -1;
+
+    if (isSolved(state.board, state.size)) {
+      state = { ...state, completed: true };
+      mediumCheckActive = false;
+      mediumCheckMessage = '';
       playMarimbaWin();
       if (!completionNotified) {
         completionNotified = true;
         onGameCompleted();
       }
-    } else {
-      playWoodTap();
+      persist();
+      render();
+      return;
     }
 
-    persist();
+    const conflicts = findConflicts(state.board, state.size);
+    if (conflicts.size > 0) {
+      mediumCheckActive = true;
+      mediumCheckMessage = 'Skús sa pozrieť na zvýraznené miesta — niekde sa symbol opakuje.';
+    } else {
+      mediumCheckActive = false;
+      mediumCheckMessage = 'Zatiaľ sa žiadny symbol neopakuje — pokračuj ďalej.';
+    }
+    playSoftClick();
     render();
   }
 
   function giveHint() {
     if (state.completed) return;
 
-    // Prefer selected cell if editable and empty/incorrect; otherwise find first empty/incorrect cell
-    let targetIdx = -1;
-    if (
-      state.selectedIndex >= 0 &&
-      state.puzzle[state.selectedIndex] === 0 &&
-      state.board[state.selectedIndex] !== state.solution[state.selectedIndex]
-    ) {
-      targetIdx = state.selectedIndex;
-    } else {
-      for (let i = 0; i < state.board.length; i++) {
-        if (state.puzzle[i] === 0 && state.board[i] === 0) {
-          targetIdx = i;
-          break;
-        }
-      }
-      if (targetIdx === -1) {
-        for (let i = 0; i < state.board.length; i++) {
-          if (state.puzzle[i] === 0 && state.board[i] !== state.solution[i]) {
-            targetIdx = i;
-            break;
-          }
-        }
-      }
+    const isConfirmStep =
+      hintTargetIndex >= 0 &&
+      state.puzzle[hintTargetIndex] === 0 &&
+      (state.board[hintTargetIndex] === 0 ||
+        state.board[hintTargetIndex] !== state.solution[hintTargetIndex]);
+
+    if (!isConfirmStep) {
+      const targetIdx = pickHintTarget();
+      if (targetIdx === -1) return;
+
+      mediumCheckActive = false;
+      mediumCheckMessage = '';
+      hintTargetIndex = targetIdx;
+      state = { ...state, selectedIndex: targetIdx };
+      playHintChime();
+      persist();
+      render();
+      return;
     }
 
-    if (targetIdx === -1) return;
-
+    const targetIdx = hintTargetIndex;
     const prevValue = state.board[targetIdx];
     const board = state.board.slice();
     board[targetIdx] = state.solution[targetIdx];
-    const completed = isSolved(board, state.size);
+    const history = [...state.history, { idx: targetIdx, prevValue }];
 
-    state = {
-      ...state,
-      board,
-      selectedIndex: targetIdx,
-      history: [...state.history, { idx: targetIdx, prevValue }],
-      completed
-    };
-
-    if (completed) {
-      playMarimbaWin();
-      if (!completionNotified) {
-        completionNotified = true;
-        onGameCompleted();
-      }
-    } else {
-      playHintChime();
-    }
-
-    persist();
-    render();
+    clearTransientFeedback();
+    finalizeBoardUpdate(board, history, targetIdx, true);
   }
 
   function undo() {
@@ -159,6 +253,7 @@ export function mountSudoku(container, { onGameCompleted }) {
       completed: false
     };
     completionNotified = false;
+    clearTransientFeedback();
     playSoftClick();
     persist();
     render();
@@ -166,7 +261,8 @@ export function mountSudoku(container, { onGameCompleted }) {
 
   function render() {
     const { boxRows, boxCols } = getBoxDimensions(state.size);
-    const conflicts = findConflicts(state.board, state.size);
+    const shouldShowConflicts = state.difficulty === 'easy' || mediumCheckActive;
+    const conflicts = shouldShowConflicts ? findConflicts(state.board, state.size) : new Set();
 
     const selRow = state.selectedIndex >= 0 ? Math.floor(state.selectedIndex / state.size) : -1;
     const selCol = state.selectedIndex >= 0 ? state.selectedIndex % state.size : -1;
@@ -180,8 +276,12 @@ export function mountSudoku(container, { onGameCompleted }) {
     if (state.completed) {
       statusClass = 'win';
       statusText = 'Výborne! Celé Sudoku je správne vyriešené.';
-    } else if (conflicts.size > 0) {
+    } else if (hintTargetIndex >= 0) {
+      statusText = 'Pozri sa na toto políčko — čo sem chýba?';
+    } else if (state.difficulty === 'easy' && conflicts.size > 0) {
       statusText = 'V jednom riadku, stĺpci alebo bloku sa opakuje rovnaký znak.';
+    } else if (state.difficulty === 'medium' && mediumCheckMessage) {
+      statusText = mediumCheckMessage;
     }
 
     const cellsHtml = state.board.map((val, idx) => {
@@ -189,6 +289,7 @@ export function mountSudoku(container, { onGameCompleted }) {
       const c = idx % state.size;
       const isGiven = state.puzzle[idx] !== 0;
       const isSelected = idx === state.selectedIndex;
+      const isHintFocus = idx === hintTargetIndex;
       const sameBox = selRow >= 0 && Math.floor(r / boxRows) === selBoxR && Math.floor(c / boxCols) === selBoxC;
       const isRelated = selRow >= 0 && (r === selRow || c === selCol || sameBox);
 
@@ -196,6 +297,7 @@ export function mountSudoku(container, { onGameCompleted }) {
       if (isGiven) classes.push('given');
       if (isRelated) classes.push('related');
       if (isSelected) classes.push('selected');
+      if (isHintFocus) classes.push('hint-focus');
       if (conflicts.has(idx)) classes.push('conflict');
       if ((c + 1) % boxCols === 0 && c < state.size - 1) classes.push('box-right');
       if ((r + 1) % boxRows === 0 && r < state.size - 1) classes.push('box-bottom');
@@ -230,6 +332,15 @@ export function mountSudoku(container, { onGameCompleted }) {
       state.selectedIndex >= 0 &&
       state.puzzle[state.selectedIndex] === 0 &&
       state.board[state.selectedIndex] !== 0;
+
+    const checkBtnHtml = state.difficulty === 'medium'
+      ? `
+        <button type="button" class="btn btn-secondary btn-sm" id="sudoku-check" ${state.completed ? 'disabled' : ''}>
+          ${svgIcon('check')}
+          <span>Skontrolovať</span>
+        </button>
+      `
+      : '';
 
     container.innerHTML = `
       <section class="panel">
@@ -272,6 +383,7 @@ export function mountSudoku(container, { onGameCompleted }) {
           ${svgIcon('erase')}
           <span>Vymazať</span>
         </button>
+        ${checkBtnHtml}
         <button type="button" class="btn btn-secondary btn-sm" id="sudoku-hint" ${state.completed ? 'disabled' : ''}>
           ${svgIcon('hint')}
           <span>Nápoveda</span>
@@ -308,6 +420,7 @@ export function mountSudoku(container, { onGameCompleted }) {
 
     container.querySelectorAll('[data-scell]').forEach((btn) => {
       btn.addEventListener('click', () => {
+        clearTransientFeedback();
         state = { ...state, selectedIndex: Number(btn.dataset.scell) };
         render();
       });
@@ -327,6 +440,8 @@ export function mountSudoku(container, { onGameCompleted }) {
         setCellValue(state.selectedIndex, 0);
       }
     });
+
+    document.getElementById('sudoku-check')?.addEventListener('click', checkMediumBoard);
 
     document.getElementById('sudoku-hint')?.addEventListener('click', giveHint);
 

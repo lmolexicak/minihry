@@ -1,5 +1,7 @@
 # Čo je nové — Minihry
 
+- **v1.0.4 (2026-12-22):** Vylepšenie hry **Mini Sudoku**: neutrálne zapisovanie symbolov bez zeleného potvrdzovania, kontrola pravidiel podľa obtiažnosti (*Ľahké* zvýrazní obe kolidujúce bunky, *Stredné* funguje ako čistý papier s tlačidlom **Skontrolovať** a automatickou kontrolou po doplnení posledného políčka) a 2-kroková **Nápoveda** pre presne 1 políčko.
+
 - **v1.0.3 (2026-12-16):** Oprava geometrie mriežky v hre **Mini Sudoku** (`4×4`, `6×6`) pridaním pevných riadkových a stĺpcových stôp (`minmax(0, 1fr)`), aby sa prázdne riadky nesploštili.
 
 - **v1.0.2 (2026-12-15):** Oprava Service Workera (`public/sw.js`) proti chybe `ERR_FAILED` pri navigácii na Cloudflare Workers Static Assets (odstránenie `/index.html` z precache, network-first pre navigáciu a očistenie presmerovaných odpovedí).
