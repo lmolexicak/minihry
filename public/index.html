@@ -11,7 +11,17 @@
   <link rel="manifest" href="/manifest.webmanifest">
   <link rel="icon" type="image/svg+xml" href="/favicon.svg">
   <link rel="apple-touch-icon" href="/icons/icon-192.png">
-  <link rel="stylesheet" href="/css/style.css?v=5">
+  <script>
+    try {
+      var s = JSON.parse(localStorage.getItem('minihry_settings_v1') || '{}');
+      if (s && s.theme === 'dark') {
+        document.documentElement.dataset.theme = 'dark';
+        var m = document.querySelector('meta[name="theme-color"]');
+        if (m) m.setAttribute('content', '#1E1A17');
+      }
+    } catch (e) {}
+  </script>
+  <link rel="stylesheet" href="/css/style.css?v=6">
 </head>
 <body>
   <div class="app-shell">
@@ -24,6 +34,7 @@
         </div>
       </div>
       <div class="top-bar-right">
+        <button type="button" id="btn-theme" class="icon-btn" aria-label="Prepnúť tmavý režim"></button>
         <button type="button" id="btn-sound" class="icon-btn" aria-label="Prepnúť zvuk"></button>
         <button type="button" id="btn-settings" class="icon-btn" aria-label="Nastavenia"></button>
       </div>
@@ -37,6 +48,14 @@
     <div class="modal-card">
       <h2 id="settings-title" class="modal-title">Nastavenia kufríka</h2>
       <div class="settings-list">
+        <label class="setting-row">
+          <span class="setting-text">
+            <strong>Tmavý režim</strong>
+            <small>Teplé tmavé farby šetrné pre oči</small>
+          </span>
+          <input type="checkbox" id="opt-dark-mode" class="toggle-input">
+        </label>
+
         <label class="setting-row">
           <span class="setting-text">
             <strong>Jemné zvuky</strong>
@@ -82,6 +101,6 @@
     </div>
   </div>
 
-  <script type="module" src="/js/app.js?v=5"></script>
+  <script type="module" src="/js/app.js?v=6"></script>
 </body>
 </html>

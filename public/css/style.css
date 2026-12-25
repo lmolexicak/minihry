@@ -19,6 +19,110 @@
   --radius-md: 14px;
   --radius-sm: 10px;
   --shadow-card: 0 3px 12px rgba(72, 56, 38, 0.07);
+  --svg-cut: #FFFDF9;
+}
+
+:root[data-theme="dark"] {
+  --bg: #1E1A17;
+  --bg-soft: #29241F;
+  --card: #26211D;
+  --card-border: #3E362E;
+  --ink: #EFE7DB;
+  --ink-muted: #B0A393;
+  --accent: #73A082;
+  --accent-soft: #24352B;
+  --terracotta: #D98162;
+  --terracotta-soft: #3D2720;
+  --blue: #769CC0;
+  --blue-soft: #22303D;
+  --ochre: #DFAA4E;
+  --ochre-soft: #3B301E;
+  --conflict-ring: #DF9550;
+  --conflict-bg: #3D2C1E;
+  --shadow-card: 0 4px 14px rgba(0, 0, 0, 0.28);
+  --svg-cut: #26211D;
+}
+
+:root[data-theme="dark"] .btn-secondary {
+  border-color: #4A4037;
+}
+
+:root[data-theme="dark"] .status-banner.win {
+  color: #DCECE1;
+}
+
+:root[data-theme="dark"] .status-banner.soft-end {
+  color: #F2D9A2;
+}
+
+:root[data-theme="dark"] .badge-mlyn {
+  color: #E5B968;
+}
+
+:root[data-theme="dark"] .ttt-cell {
+  border-color: #3E362E;
+}
+
+:root[data-theme="dark"] .ttt-cell.last-move {
+  border-color: #8A765C;
+}
+
+:root[data-theme="dark"] .logik-row.active-row {
+  background: #2D2722;
+}
+
+:root[data-theme="dark"] .logik-slot {
+  border-color: #544A3F;
+}
+
+:root[data-theme="dark"] .logik-slot.filled {
+  border-color: rgba(239, 231, 219, 0.2);
+}
+
+:root[data-theme="dark"] .peg-dot.empty {
+  border-color: #5A4F44;
+}
+
+:root[data-theme="dark"] .sudoku-grid {
+  background: #5C5248;
+  border-color: #5C5248;
+}
+
+:root[data-theme="dark"] .sudoku-cell.given {
+  background: #302A24;
+  color: #EFE7DB;
+}
+
+:root[data-theme="dark"] .sudoku-cell.related {
+  background: #2C2621;
+}
+
+:root[data-theme="dark"] .sudoku-cell.given.related {
+  background: #38312A;
+}
+
+:root[data-theme="dark"] .sudoku-cell.selected {
+  background: #3A3229 !important;
+  box-shadow: inset 0 0 0 2.5px #A4927B;
+}
+
+:root[data-theme="dark"] .sudoku-cell.box-right {
+  border-right-color: #5C5248;
+}
+
+:root[data-theme="dark"] .sudoku-cell.box-bottom {
+  border-bottom-color: #5C5248;
+}
+
+:root[data-theme="dark"] .modal-backdrop {
+  background: rgba(12, 10, 8, 0.62);
+}
+
+:root[data-theme="dark"] .mlyn-swatch,
+:root[data-theme="dark"] .mlyn-status-swatch,
+:root[data-theme="dark"] .mlyn-mini-swatch,
+:root[data-theme="dark"] .mlyn-tray-dot {
+  border-color: rgba(239, 231, 219, 0.24);
 }
 
 *, *::before, *::after {

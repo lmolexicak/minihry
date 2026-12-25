@@ -3,6 +3,7 @@ const GAME_PREFIX = 'minihry_game_v1_';
 const STATS_KEY = 'minihry_stats_v1';
 
 const DEFAULT_SETTINGS = {
+  theme: 'light',
   soundEnabled: true,
   eyeBreakEnabled: false,
   eyeBreakInterval: 5,

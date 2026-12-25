@@ -57,10 +57,13 @@ let deferredInstallPrompt = null;
 const mainEl = document.getElementById('app-main');
 const titleEl = document.getElementById('header-title');
 const btnBack = document.getElementById('btn-back');
+const btnTheme = document.getElementById('btn-theme');
 const btnSound = document.getElementById('btn-sound');
 const btnSettings = document.getElementById('btn-settings');
+const metaThemeColor = document.querySelector('meta[name="theme-color"]');
 
 const modalSettings = document.getElementById('modal-settings');
+const optDarkMode = document.getElementById('opt-dark-mode');
 const optSound = document.getElementById('opt-sound');
 const optEyeBreak = document.getElementById('opt-eye-break');
 const optEyeIntervalRow = document.getElementById('opt-eye-interval-row');
@@ -76,6 +79,19 @@ btnBack.innerHTML = svgIcon('back');
 btnSettings.innerHTML = svgIcon('settings');
 eyeBreakIcon.innerHTML = svgIcon('eye');
 
+function applyTheme() {
+  const isDark = settings.theme === 'dark';
+  document.documentElement.dataset.theme = isDark ? 'dark' : 'light';
+  if (metaThemeColor) {
+    metaThemeColor.setAttribute('content', isDark ? '#1E1A17' : '#F7F3EB');
+  }
+  if (btnTheme) {
+    btnTheme.innerHTML = svgIcon(isDark ? 'sun' : 'moon');
+    btnTheme.setAttribute('aria-pressed', String(isDark));
+    btnTheme.setAttribute('aria-label', isDark ? 'Prepnúť na svetlý režim' : 'Prepnúť na tmavý režim');
+  }
+}
+
 function renderSoundButton() {
   btnSound.innerHTML = svgIcon(settings.soundEnabled ? 'soundOn' : 'soundOff');
   btnSound.classList.toggle('muted', !settings.soundEnabled);
@@ -83,10 +99,12 @@ function renderSoundButton() {
 }
 
 function syncSettingsUI() {
+  if (optDarkMode) optDarkMode.checked = settings.theme === 'dark';
   optSound.checked = settings.soundEnabled;
   optEyeBreak.checked = settings.eyeBreakEnabled;
   optEyeInterval.value = String(settings.eyeBreakInterval || 5);
   optEyeIntervalRow.classList.toggle('hidden', !settings.eyeBreakEnabled);
+  applyTheme();
   renderSoundButton();
 }
 
@@ -203,6 +221,13 @@ btnBack.addEventListener('click', () => {
   openView('menu');
 });
 
+btnTheme?.addEventListener('click', () => {
+  settings.theme = settings.theme === 'dark' ? 'light' : 'dark';
+  saveSettings(settings);
+  syncSettingsUI();
+  playSoftClick();
+});
+
 btnSound.addEventListener('click', () => {
   settings.soundEnabled = !settings.soundEnabled;
   setSoundEnabled(settings.soundEnabled);
@@ -226,6 +251,13 @@ modalSettings.addEventListener('click', (e) => {
   if (e.target === modalSettings) {
     modalSettings.classList.add('hidden');
   }
+});
+
+optDarkMode?.addEventListener('change', () => {
+  settings.theme = optDarkMode.checked ? 'dark' : 'light';
+  saveSettings(settings);
+  applyTheme();
+  playSoftClick();
 });
 
 optSound.addEventListener('change', () => {
