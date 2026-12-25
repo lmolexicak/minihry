@@ -24,6 +24,19 @@ import {
   isSolved
 } from '../public/js/games/sudoku-engine.js';
 
+import {
+  ADJACENCY,
+  MILLS,
+  TOTAL_NODES,
+  applyMove,
+  chooseBotMove as chooseMlynBotMove,
+  createMlynState,
+  getLegalMoves,
+  getRemovablePieces,
+  getValidDestinations,
+  undoMove as undoMlynMove
+} from '../public/js/games/mlyn-engine.js';
+
 test('Piškvorky+: predvolené dĺžky výherného radu', () => {
   assert.equal(getDefaultWinLength(3, 1), 3);
   assert.equal(getDefaultWinLength(5, 1), 4);
@@ -191,4 +204,154 @@ test('Mini Sudoku: detekcia konfliktov v riadku, stĺpci a bloku', () => {
   assert.equal(conflicts.has(0), true);
   assert.equal(conflicts.has(1), true);
   assert.equal(conflicts.size, 2);
+});
+
+test('Mlyn: 16 mlynov a symetria susedov na 24 vrcholoch', () => {
+  assert.equal(TOTAL_NODES, 24);
+  assert.equal(MILLS.length, 16);
+  assert.equal(ADJACENCY.length, 24);
+
+  for (let u = 0; u < TOTAL_NODES; u++) {
+    const neighbors = ADJACENCY[u];
+    assert.ok(neighbors.length >= 2 && neighbors.length <= 4);
+    assert.equal(new Set(neighbors).size, neighbors.length);
+    for (const v of neighbors) {
+      assert.notEqual(u, v);
+      assert.ok(v >= 0 && v < TOTAL_NODES);
+      assert.equal(ADJACENCY[v].includes(u), true, `Hrana ${u}-${v} nie je symetrická`);
+    }
+
+    const containingMills = MILLS.filter((m) => m.includes(u));
+    assert.equal(containingMills.length, 2, `Vrchol ${u} musí patriť do presne 2 mlynov`);
+  }
+
+  for (const [a, b, c] of MILLS) {
+    assert.equal(ADJACENCY[a].includes(b), true);
+    assert.equal(ADJACENCY[b].includes(c), true);
+  }
+});
+
+test('Mlyn: ochrana mlyna pri odoberaní vrátane výnimky keď sú všetky v mlynoch', () => {
+  // Súper (2) má uzavretý mlyn [0, 1, 2] a jeden voľný kolík na 14
+  const boardProtected = new Array(24).fill(0);
+  boardProtected[0] = 2;
+  boardProtected[1] = 2;
+  boardProtected[2] = 2;
+  boardProtected[14] = 2;
+  assert.deepEqual(getRemovablePieces(boardProtected, 2), [14]);
+
+  // Výnimka: všetky súperove kolíky sú v uzavretých mlynoch ([0, 1, 2] a [21, 22, 23])
+  const boardAllMills = new Array(24).fill(0);
+  boardAllMills[0] = 2;
+  boardAllMills[1] = 2;
+  boardAllMills[2] = 2;
+  boardAllMills[21] = 2;
+  boardAllMills[22] = 2;
+  boardAllMills[23] = 2;
+  assert.deepEqual(getRemovablePieces(boardAllMills, 2), [0, 1, 2, 21, 22, 23]);
+});
+
+test('Mlyn: skákanie pri 3 kolíkoch (zapnuté vs. vypnuté)', () => {
+  const board = new Array(24).fill(0);
+  board[0] = 1;
+  board[2] = 1;
+  board[21] = 1;
+  board[1] = 2;
+  board[9] = 2;
+  board[3] = 2;
+  board[4] = 2;
+
+  const flyingState = {
+    ...createMlynState({ playerCount: 2, allowFlying: true }),
+    board,
+    inHand: { 1: 0, 2: 0 },
+    currentPlayer: 1
+  };
+  const flyTargets = getValidDestinations(flyingState, 0);
+  assert.equal(flyTargets.length, 24 - 7);
+  assert.equal(flyTargets.includes(23), true);
+
+  const afterFly = applyMove(flyingState, { type: 'move', from: 0, to: 23 });
+  assert.equal(afterFly.board[0], 0);
+  assert.equal(afterFly.board[23], 1);
+
+  const noFlyState = { ...flyingState, allowFlying: false };
+  // Vrchol 0 má susedov 1 a 9, obaja sú obsadení
+  assert.deepEqual(getValidDestinations(noFlyState, 0), []);
+});
+
+test('Mlyn: detekcia výhry pri zablokovaní a Krok späť v 1P režime', () => {
+  // Hráč 2 má 4 kolíky (nemôže skákať) a všetky budú zablokované po ťahu hráča 1 z 10 na 3
+  const board = new Array(24).fill(0);
+  // Súper (2) v hornom rohu 0, 1, 2 a 9
+  board[0] = 2;
+  board[1] = 2;
+  board[2] = 2;
+  board[9] = 2;
+  // Blokujúce kolíky hráča 1: 4 (blokuje 1), 14 (blokuje 2), 21 (blokuje 9), 18 (posúva sa na 10 -> blokuje 9)
+  board[4] = 1;
+  board[14] = 1;
+  board[21] = 1;
+  board[18] = 1;
+
+  let state = {
+    ...createMlynState({ playerCount: 2, allowFlying: true }),
+    board,
+    inHand: { 1: 0, 2: 0 },
+    currentPlayer: 1
+  };
+
+  state = applyMove(state, { type: 'move', from: 18, to: 10 });
+  assert.equal(state.winner, 1);
+  assert.equal(state.winReason, 'blocked');
+  assert.equal(getLegalMoves(state).length, 0);
+
+  // Undo v 1P vráti celý dvojťah
+  let s1 = createMlynState({ playerCount: 1, humanPlayer: 1 });
+  s1 = applyMove(s1, { type: 'place', to: 4 });  // človek
+  s1 = applyMove(s1, { type: 'place', to: 10 }); // bot
+  assert.equal(s1.history.length, 2);
+  s1 = undoMlynMove(s1);
+  assert.equal(s1.history.length, 0);
+  assert.equal(s1.currentPlayer, 1);
+  assert.equal(s1.board[4], 0);
+  assert.equal(s1.board[10], 0);
+});
+
+test('Mlyn: bot Sova vždy uzavrie dostupný mlyn', () => {
+  // Fáza kladenia: bot (2) má 0 a 1, pole 2 je voľné -> musí položiť na 2
+  const placeBoard = new Array(24).fill(0);
+  placeBoard[0] = 2;
+  placeBoard[1] = 2;
+  placeBoard[4] = 1;
+  placeBoard[10] = 1;
+
+  const placeState = {
+    ...createMlynState({ playerCount: 1, botDifficulty: 'owl', humanPlayer: 1 }),
+    board: placeBoard,
+    inHand: { 1: 7, 2: 7 },
+    currentPlayer: 2
+  };
+  const placeMove = chooseMlynBotMove(placeState, 'owl');
+  assert.deepEqual(placeMove, { type: 'place', to: 2 });
+
+  // Fáza posúvania: bot (2) má 3, 4 a 13 (sused 5) -> musí presunúť 13 -> 5 a uzavrieť [3, 4, 5]
+  const moveBoard = new Array(24).fill(0);
+  moveBoard[3] = 2;
+  moveBoard[4] = 2;
+  moveBoard[13] = 2;
+  moveBoard[19] = 2;
+  moveBoard[0] = 1;
+  moveBoard[9] = 1;
+  moveBoard[21] = 1;
+  moveBoard[22] = 1;
+
+  const moveState = {
+    ...createMlynState({ playerCount: 1, botDifficulty: 'owl', humanPlayer: 1 }),
+    board: moveBoard,
+    inHand: { 1: 0, 2: 0 },
+    currentPlayer: 2
+  };
+  const slideMove = chooseMlynBotMove(moveState, 'owl');
+  assert.deepEqual(slideMove, { type: 'move', from: 13, to: 5 });
 });

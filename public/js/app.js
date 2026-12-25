@@ -10,6 +10,7 @@ import {
 import { mountTicTacToe } from './games/tictactoe-ui.js';
 import { mountLogik } from './games/logik-ui.js';
 import { mountSudoku } from './games/sudoku-ui.js';
+import { mountMlyn } from './games/mlyn-ui.js';
 
 const GAMES = [
   {
@@ -35,6 +36,14 @@ const GAMES = [
     icon: 'sun',
     badgeClass: 'badge-sudoku',
     mount: mountSudoku
+  },
+  {
+    id: 'mlyn',
+    title: 'Mlyn',
+    desc: 'Klasická dosková hra s 9 kolíkmi, tvorbou mlynov a skákaním. Proti botovi aj pre 2 hráčov.',
+    icon: 'mlyn',
+    badgeClass: 'badge-mlyn',
+    mount: mountMlyn
   }
 ];
 

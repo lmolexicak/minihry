@@ -1,5 +1,7 @@
 # Čo je nové — Minihry
 
+- **v1.1.0 (2026-12-25):** Pridaná 4. hra **Mlyn** (9 kolíkov) s interaktívnou SVG doskou (vzhľad *Tmavý orech* aj *Svetlý*), 3 fázami hry vrátane voliteľného skákania pri 3 kolíkoch, ochranou mlyna, režimom 1 hráč (bot *Korytnačka* / *Líška* / *Sova*) aj 2 hráči, krokom späť a stručnými pravidlami.
+
 - **v1.0.4 (2026-12-22):** Vylepšenie hry **Mini Sudoku**: neutrálne zapisovanie symbolov bez zeleného potvrdzovania, kontrola pravidiel podľa obtiažnosti (*Ľahké* zvýrazní obe kolidujúce bunky, *Stredné* funguje ako čistý papier s tlačidlom **Skontrolovať** a automatickou kontrolou po doplnení posledného políčka) a 2-kroková **Nápoveda** pre presne 1 políčko.
 
 - **v1.0.3 (2026-12-16):** Oprava geometrie mriežky v hre **Mini Sudoku** (`4×4`, `6×6`) pridaním pevných riadkových a stĺpcových stôp (`minmax(0, 1fr)`), aby sa prázdne riadky nesploštili.

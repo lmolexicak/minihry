@@ -244,6 +244,7 @@ button {
 .badge-ttt { background: var(--accent-soft); color: var(--accent); }
 .badge-logik { background: var(--terracotta-soft); color: var(--terracotta); }
 .badge-sudoku { background: var(--blue-soft); color: var(--blue); }
+.badge-mlyn { background: var(--ochre-soft); color: #8A5E22; }
 
 .game-card-body {
   flex: 1;
@@ -935,4 +936,260 @@ button {
   margin: 0;
   color: var(--ink-muted);
   font-size: 0.96rem;
+}
+
+/* ===========================
+   HRA 4: MLYN (9 KOLÍKOV)
+   =========================== */
+.mlyn-trays {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.mlyn-tray {
+  background: var(--card);
+  border: 1.5px solid var(--card-border);
+  border-radius: var(--radius-md);
+  padding: 8px 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  transition: border-color 0.15s ease, box-shadow 0.15s ease;
+}
+
+.mlyn-tray.active {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 2px rgba(94, 133, 107, 0.14);
+}
+
+.mlyn-tray-head {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  font-size: 0.85rem;
+}
+
+.mlyn-tray-name {
+  font-weight: 700;
+  color: var(--ink);
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.mlyn-tray-count {
+  margin-left: auto;
+  font-size: 0.76rem;
+  font-weight: 600;
+  color: var(--ink-muted);
+  flex-shrink: 0;
+}
+
+.mlyn-swatch,
+.mlyn-status-swatch,
+.mlyn-mini-swatch {
+  border-radius: 50%;
+  display: inline-block;
+  flex-shrink: 0;
+  border: 1.5px solid rgba(47, 42, 37, 0.22);
+}
+
+.mlyn-swatch {
+  width: 15px;
+  height: 15px;
+}
+
+.mlyn-status-swatch {
+  width: 18px;
+  height: 18px;
+}
+
+.mlyn-mini-swatch {
+  width: 10px;
+  height: 10px;
+  margin-right: 5px;
+  vertical-align: -1px;
+}
+
+.mlyn-tray-dots {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  flex-wrap: wrap;
+}
+
+.mlyn-tray-dot {
+  width: 11px;
+  height: 11px;
+  border-radius: 50%;
+  border: 1px solid rgba(47, 42, 37, 0.18);
+  background: var(--bg-soft);
+}
+
+.mlyn-tray-dot.used {
+  opacity: 0.35;
+}
+
+.mlyn-tray-phase {
+  font-size: 0.78rem;
+  color: var(--ink-muted);
+  font-weight: 600;
+}
+
+.mlyn-board-wrap {
+  display: flex;
+  justify-content: center;
+}
+
+.mlyn-svg {
+  width: 100%;
+  max-width: 420px;
+  aspect-ratio: 1 / 1;
+  display: block;
+  border-radius: 22px;
+  box-shadow: 0 8px 22px rgba(47, 34, 22, 0.16);
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+.mlyn-svg.theme-walnut .mlyn-track {
+  stroke: #29180E;
+  stroke-width: 4;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.mlyn-svg.theme-walnut .mlyn-track-highlight {
+  stroke: rgba(242, 212, 170, 0.18);
+  stroke-width: 4;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.mlyn-svg.theme-walnut .mlyn-hole {
+  fill: #24140B;
+}
+
+.mlyn-svg.theme-walnut .mlyn-hole-rim {
+  fill: rgba(242, 212, 170, 0.22);
+}
+
+.mlyn-svg.theme-light .mlyn-track {
+  stroke: #9A8467;
+  stroke-width: 3.4;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.mlyn-svg.theme-light .mlyn-track-highlight {
+  stroke: rgba(255, 253, 249, 0.75);
+  stroke-width: 3.4;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.mlyn-svg.theme-light .mlyn-hole {
+  fill: #CBB89D;
+  stroke: #9A8467;
+  stroke-width: 1.2;
+}
+
+.mlyn-svg.theme-light .mlyn-hole-rim {
+  fill: rgba(255, 253, 249, 0.7);
+}
+
+.mlyn-target-ring {
+  fill: rgba(232, 198, 107, 0.24);
+  stroke: #E8C66B;
+  stroke-width: 2;
+}
+
+.mlyn-svg.theme-light .mlyn-target-ring {
+  fill: rgba(94, 133, 107, 0.18);
+  stroke: var(--accent);
+}
+
+.mlyn-target-dot {
+  fill: #F3D98B;
+}
+
+.mlyn-svg.theme-light .mlyn-target-dot {
+  fill: var(--accent);
+}
+
+.mlyn-selected-ring {
+  fill: none;
+  stroke: #F5DE93;
+  stroke-width: 3;
+}
+
+.mlyn-svg.theme-light .mlyn-selected-ring {
+  stroke: var(--accent);
+}
+
+.mlyn-mill-line {
+  stroke: #EBC96E;
+  stroke-width: 6.5;
+  stroke-linecap: round;
+  opacity: 0.55;
+}
+
+.mlyn-svg.theme-light .mlyn-mill-line {
+  stroke: var(--ochre);
+  opacity: 0.48;
+}
+
+.mlyn-mill-ring {
+  fill: none;
+  stroke: #F4D87F;
+  stroke-width: 2.8;
+}
+
+.mlyn-svg.theme-light .mlyn-mill-ring {
+  stroke: var(--ochre);
+}
+
+.mlyn-removable-ring {
+  fill: none;
+  stroke: #E8A65D;
+  stroke-width: 2.8;
+  stroke-dasharray: 5 3.5;
+}
+
+.mlyn-svg.theme-light .mlyn-removable-ring {
+  stroke: #C96B4B;
+}
+
+.mlyn-last-ring {
+  fill: none;
+  stroke: rgba(248, 232, 189, 0.45);
+  stroke-width: 2;
+}
+
+.mlyn-svg.theme-light .mlyn-last-ring {
+  stroke: rgba(138, 124, 106, 0.5);
+}
+
+.mlyn-hit {
+  outline: none;
+}
+
+.mlyn-hit.is-clickable {
+  cursor: pointer;
+}
+
+.mlyn-rules-list {
+  margin: 0;
+  padding-left: 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  color: var(--ink-muted);
+  font-size: 0.92rem;
+}
+
+.mlyn-rules-list strong {
+  color: var(--ink);
 }
