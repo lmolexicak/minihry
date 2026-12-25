@@ -1,5 +1,7 @@
 # Čo je nové — Minihry
 
+- **v1.1.2 (2026-12-25):** Pridané jemné pokojné animácie pohybu, kladenia a odoberania kolíkov a tichá stopa posledného ťahu v hre **Mlyn** (vrátane plynulého dvojfázového tempa bota pri mlyne a podpory `prefers-reduced-motion`).
+
 - **v1.1.1 (2026-12-25):** Pridaný celoaplikáčny **Tmavý režim** s teplou prírodnou paletou, prepínateľný priamo v hornej lište (ikona mesiac/slnko) aj v nastaveniach kufríka.
 
 - **v1.1.0 (2026-12-25):** Pridaná 4. hra **Mlyn** (9 kolíkov) s interaktívnou SVG doskou (vzhľad *Tmavý orech* aj *Svetlý*), 3 fázami hry vrátane voliteľného skákania pri 3 kolíkoch, ochranou mlyna, režimom 1 hráč (bot *Korytnačka* / *Líška* / *Sova*) aj 2 hráči, krokom späť a stručnými pravidlami.

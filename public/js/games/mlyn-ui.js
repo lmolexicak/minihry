@@ -20,6 +20,13 @@ import {
 const STORAGE_ID = 'mlyn';
 const BOARD_PADDING = 36;
 const BOARD_STEP = 48;
+const SVG_NS = 'http://www.w3.org/2000/svg';
+
+const ANIM_MOVE_MS = 280;
+const ANIM_PLACE_MS = 220;
+const ANIM_REMOVE_MS = 240;
+const BOT_MOVE_DELAY_MS = 300;
+const BOT_CAPTURE_DELAY_MS = 360;
 
 const BOT_LABELS = {
   turtle: 'Korytnačka',
@@ -52,6 +59,36 @@ function nodePos(index) {
   };
 }
 
+function easeOutCubic(t) {
+  return 1 - Math.pow(1 - t, 3);
+}
+
+function prefersReducedMotion() {
+  return Boolean(
+    typeof window !== 'undefined' &&
+    window.matchMedia &&
+    window.matchMedia('(prefers-reduced-motion: reduce)').matches
+  );
+}
+
+function renderPieceVisualSvg(x, y, player, isWalnut) {
+  const fillId = isWalnut
+    ? (player === 1 ? 'url(#mlyn-ebony)' : 'url(#mlyn-gold)')
+    : (player === 1 ? 'url(#mlyn-terracotta)' : 'url(#mlyn-sage)');
+  const strokeCol = isWalnut
+    ? (player === 1 ? '#524942' : '#855E16')
+    : (player === 1 ? '#8F462E' : '#355442');
+  const ringAlpha = player === 1 && isWalnut ? '0.14' : '0.26';
+  const glintAlpha = player === 1 && isWalnut ? '0.2' : '0.35';
+
+  return `
+    <circle cx="${x + 1.2}" cy="${y + 2.4}" r="13.2" fill="rgba(16, 10, 6, 0.36)" />
+    <circle cx="${x}" cy="${y}" r="13.2" fill="${fillId}" stroke="${strokeCol}" stroke-width="1.4" />
+    <circle cx="${x}" cy="${y}" r="9.4" fill="none" stroke="rgba(255, 250, 240, ${ringAlpha})" stroke-width="1" />
+    <ellipse cx="${x - 3.6}" cy="${y - 4.4}" rx="4.2" ry="2.5" transform="rotate(-24 ${x - 3.6} ${y - 4.4})" fill="rgba(255, 255, 255, ${glintAlpha})" />
+  `;
+}
+
 function isValidSavedState(s) {
   return Boolean(
     s &&
@@ -71,8 +108,12 @@ export function mountMlyn(container, { onGameCompleted }) {
     : createMlynState({ playerCount: 1, botDifficulty: 'fox', humanPlayer: 1, allowFlying: true });
 
   let selectedNode = null;
+  let lastMove = null;
   let showRulesModal = false;
   let botTimer = null;
+  let animRafId = null;
+  let isAnimating = false;
+  let activeAnimDone = null;
   let completionNotified = Boolean(state.winner);
 
   function persist() {
@@ -84,6 +125,32 @@ export function mountMlyn(container, { onGameCompleted }) {
       clearTimeout(botTimer);
       botTimer = null;
     }
+  }
+
+  function clearAnimation() {
+    if (animRafId !== null) {
+      cancelAnimationFrame(animRafId);
+      animRafId = null;
+    }
+    isAnimating = false;
+    activeAnimDone = null;
+  }
+
+  function cancelPendingWork() {
+    clearBotTimer();
+    clearAnimation();
+  }
+
+  function flushActiveAnimation() {
+    if (!isAnimating && animRafId === null) return null;
+    if (animRafId !== null) {
+      cancelAnimationFrame(animRafId);
+      animRafId = null;
+    }
+    isAnimating = false;
+    const done = activeAnimDone;
+    activeAnimDone = null;
+    return done;
   }
 
   function isBotTurn() {
@@ -110,43 +177,167 @@ export function mountMlyn(container, { onGameCompleted }) {
     }
   }
 
-  function scheduleBotIfNeeded() {
-    clearBotTimer();
-    if (!isBotTurn()) return;
+  function runPieceAnimation(spec, onDone) {
+    const svgEl = container.querySelector('.mlyn-svg');
+    const layer = svgEl?.querySelector('.mlyn-anim-layer');
+    if (!svgEl || !layer) {
+      isAnimating = false;
+      activeAnimDone = null;
+      if (onDone) onDone();
+      return;
+    }
 
-    const delay = state.pendingCapture ? 460 : 320;
-    botTimer = setTimeout(() => {
-      botTimer = null;
-      if (!isBotTurn()) return;
-      const move = chooseBotMove(state, state.botDifficulty);
-      if (!move) return;
+    const isWalnut = boardTheme === 'walnut';
+    const hiddenEl = spec.type !== 'remove'
+      ? svgEl.querySelector(`.mlyn-piece[data-piece="${spec.to}"]`)
+      : null;
 
-      const wasCapture = move.type === 'capture';
-      const next = applyMove(state, move);
-      if (next === state) return;
+    const g = document.createElementNS(SVG_NS, 'g');
+    g.innerHTML = renderPieceVisualSvg(0, 0, spec.player, isWalnut);
+    layer.innerHTML = '';
+    layer.appendChild(g);
 
-      state = next;
-      selectedNode = null;
+    const fromPos = spec.type === 'move' ? nodePos(spec.from) : nodePos(spec.to);
+    const toPos = nodePos(spec.to);
 
-      if (state.winner) {
-        // Sound handled by handleFinishIfNeeded
-      } else if (state.pendingCapture) {
+    function applyFrame(progress) {
+      const eased = easeOutCubic(progress);
+      if (spec.type === 'move') {
+        const cx = fromPos.x + (toPos.x - fromPos.x) * eased;
+        const cy = fromPos.y + (toPos.y - fromPos.y) * eased;
+        g.setAttribute('transform', `translate(${cx.toFixed(2)}, ${cy.toFixed(2)})`);
+      } else if (spec.type === 'place') {
+        const scale = 0.65 + 0.35 * eased;
+        g.setAttribute('transform', `translate(${toPos.x}, ${toPos.y}) scale(${scale.toFixed(3)})`);
+        g.setAttribute('opacity', eased.toFixed(3));
+      } else if (spec.type === 'remove') {
+        const scale = 1 - 0.45 * eased;
+        const opacity = 1 - eased;
+        g.setAttribute('transform', `translate(${toPos.x}, ${toPos.y}) scale(${scale.toFixed(3)})`);
+        g.setAttribute('opacity', opacity.toFixed(3));
+      }
+    }
+
+    applyFrame(0);
+    activeAnimDone = onDone;
+
+    let startTime = null;
+    function step(timestamp) {
+      if (startTime === null) startTime = timestamp;
+      const elapsed = timestamp - startTime;
+      const progress = Math.min(1, elapsed / spec.duration);
+      applyFrame(progress);
+
+      if (progress < 1) {
+        animRafId = requestAnimationFrame(step);
+        return;
+      }
+
+      layer.innerHTML = '';
+      if (hiddenEl) hiddenEl.classList.remove('is-anim-hidden');
+      svgEl.classList.remove('is-animating');
+      animRafId = null;
+      isAnimating = false;
+      const done = activeAnimDone;
+      activeAnimDone = null;
+      if (done) done();
+    }
+
+    animRafId = requestAnimationFrame(step);
+  }
+
+  function executeMove(move) {
+    const actingPlayer = state.currentPlayer;
+    const removedPlayer = move.type === 'capture' ? state.board[move.to] : 0;
+    const next = applyMove(state, move);
+    if (next === state) return false;
+
+    state = next;
+    selectedNode = null;
+
+    if (move.type === 'place') {
+      lastMove = { type: 'place', from: null, to: move.to, removed: null };
+    } else if (move.type === 'move') {
+      lastMove = { type: 'move', from: move.from, to: move.to, removed: null };
+    } else if (move.type === 'capture') {
+      lastMove = { type: 'remove', from: null, to: null, removed: move.to };
+    }
+
+    if (!state.winner) {
+      if (state.pendingCapture) {
         playHintChime();
-      } else if (wasCapture) {
+      } else if (move.type === 'capture') {
         playSoftClick();
       } else {
         playWoodTap();
       }
+    }
 
-      persist();
-      render();
+    persist();
+
+    const afterAnim = () => {
       handleFinishIfNeeded();
       scheduleBotIfNeeded();
+    };
+
+    if (prefersReducedMotion()) {
+      render();
+      afterAnim();
+      return true;
+    }
+
+    if (move.type === 'move') {
+      isAnimating = true;
+      render({ hiddenPieceIdx: move.to });
+      runPieceAnimation({
+        type: 'move',
+        from: move.from,
+        to: move.to,
+        player: actingPlayer,
+        duration: ANIM_MOVE_MS
+      }, afterAnim);
+    } else if (move.type === 'place') {
+      isAnimating = true;
+      render({ hiddenPieceIdx: move.to });
+      runPieceAnimation({
+        type: 'place',
+        to: move.to,
+        player: actingPlayer,
+        duration: ANIM_PLACE_MS
+      }, afterAnim);
+    } else if (move.type === 'capture' && removedPlayer) {
+      isAnimating = true;
+      render();
+      runPieceAnimation({
+        type: 'remove',
+        to: move.to,
+        player: removedPlayer,
+        duration: ANIM_REMOVE_MS
+      }, afterAnim);
+    } else {
+      render();
+      afterAnim();
+    }
+
+    return true;
+  }
+
+  function scheduleBotIfNeeded() {
+    clearBotTimer();
+    if (!isBotTurn() || isAnimating) return;
+
+    const delay = state.pendingCapture ? BOT_CAPTURE_DELAY_MS : BOT_MOVE_DELAY_MS;
+    botTimer = setTimeout(() => {
+      botTimer = null;
+      if (!isBotTurn() || isAnimating) return;
+      const move = chooseBotMove(state, state.botDifficulty);
+      if (!move) return;
+      executeMove(move);
     }, delay);
   }
 
   function startNewGame(overrides = {}) {
-    clearBotTimer();
+    cancelPendingWork();
     state = createMlynState({
       playerCount: overrides.playerCount ?? state.playerCount,
       botDifficulty: overrides.botDifficulty ?? state.botDifficulty,
@@ -154,6 +345,7 @@ export function mountMlyn(container, { onGameCompleted }) {
       allowFlying: overrides.allowFlying ?? state.allowFlying
     });
     selectedNode = null;
+    lastMove = null;
     completionNotified = false;
     persist();
     render();
@@ -161,21 +353,13 @@ export function mountMlyn(container, { onGameCompleted }) {
   }
 
   function handleNodeClick(index) {
-    if (state.winner || isBotTurn()) return;
+    if (state.winner || isBotTurn() || isAnimating) return;
 
     if (state.pendingCapture) {
       const opp = getOpponent(state.currentPlayer);
       const removable = getRemovablePieces(state.board, opp);
       if (!removable.includes(index)) return;
-      const next = applyMove(state, { type: 'capture', to: index });
-      if (next === state) return;
-      state = next;
-      selectedNode = null;
-      if (!state.winner) playSoftClick();
-      persist();
-      render();
-      handleFinishIfNeeded();
-      scheduleBotIfNeeded();
+      executeMove({ type: 'capture', to: index });
       return;
     }
 
@@ -183,18 +367,7 @@ export function mountMlyn(container, { onGameCompleted }) {
 
     if (phase === 'placing') {
       if (state.board[index] !== 0) return;
-      const next = applyMove(state, { type: 'place', to: index });
-      if (next === state) return;
-      state = next;
-      selectedNode = null;
-      if (!state.winner) {
-        if (state.pendingCapture) playHintChime();
-        else playWoodTap();
-      }
-      persist();
-      render();
-      handleFinishIfNeeded();
-      scheduleBotIfNeeded();
+      executeMove({ type: 'place', to: index });
       return;
     }
 
@@ -204,11 +377,7 @@ export function mountMlyn(container, { onGameCompleted }) {
         selectedNode = null;
       } else {
         const dests = getValidDestinations(state, index);
-        if (dests.length > 0) {
-          selectedNode = index;
-        } else {
-          selectedNode = null;
-        }
+        selectedNode = dests.length > 0 ? index : null;
       }
       playSoftClick();
       render();
@@ -218,22 +387,11 @@ export function mountMlyn(container, { onGameCompleted }) {
     if (selectedNode !== null && state.board[index] === 0) {
       const dests = getValidDestinations(state, selectedNode);
       if (!dests.includes(index)) return;
-      const next = applyMove(state, { type: 'move', from: selectedNode, to: index });
-      if (next === state) return;
-      state = next;
-      selectedNode = null;
-      if (!state.winner) {
-        if (state.pendingCapture) playHintChime();
-        else playWoodTap();
-      }
-      persist();
-      render();
-      handleFinishIfNeeded();
-      scheduleBotIfNeeded();
+      executeMove({ type: 'move', from: selectedNode, to: index });
     }
   }
 
-  function buildBoardSvg() {
+  function buildBoardSvg(hiddenPieceIdx = -1) {
     const isWalnut = boardTheme === 'walnut';
     const validTargets = selectedNode !== null ? new Set(getValidDestinations(state, selectedNode)) : new Set();
     const removableSet = state.pendingCapture && !isBotTurn()
@@ -301,7 +459,9 @@ export function mountMlyn(container, { onGameCompleted }) {
     const piecesHtml = [];
     const hitsHtml = [];
 
-    const lastTo = state.lastMove && state.lastMove.type !== 'capture' ? state.lastMove.to : -1;
+    const lastFrom = lastMove && lastMove.type === 'move' ? lastMove.from : -1;
+    const lastTo = lastMove && (lastMove.type === 'place' || lastMove.type === 'move') ? lastMove.to : -1;
+    const lastRemoved = lastMove && lastMove.type === 'remove' ? lastMove.removed : -1;
 
     for (let idx = 0; idx < 24; idx++) {
       const { x, y } = nodePos(idx);
@@ -310,13 +470,23 @@ export function mountMlyn(container, { onGameCompleted }) {
       const isSelected = selectedNode === idx;
       const isRemovable = removableSet.has(idx);
       const isMillNode = millNodes.has(idx);
-      const isLast = idx === lastTo && !state.pendingCapture;
+      const isLastTo = idx === lastTo;
+      const isHidden = idx === hiddenPieceIdx;
 
       // Carved hole socket
       holesHtml.push(`
         <circle cx="${x}" cy="${y + 1}" r="6.4" class="mlyn-hole-rim" />
         <circle cx="${x}" cy="${y}" r="5.6" class="mlyn-hole" />
       `);
+
+      // Subtle last-move origin or removed indicator on empty hole
+      if (val === 0 && !isTarget) {
+        if (idx === lastFrom) {
+          holesHtml.push(`<circle cx="${x}" cy="${y}" r="11.5" class="mlyn-last-from-ring" />`);
+        } else if (idx === lastRemoved) {
+          holesHtml.push(`<circle cx="${x}" cy="${y}" r="11.5" class="mlyn-last-removed-ring" />`);
+        }
+      }
 
       // Valid move destination highlight
       if (isTarget) {
@@ -327,13 +497,6 @@ export function mountMlyn(container, { onGameCompleted }) {
       }
 
       if (val !== 0) {
-        const fillId = isWalnut
-          ? (val === 1 ? 'url(#mlyn-ebony)' : 'url(#mlyn-gold)')
-          : (val === 1 ? 'url(#mlyn-terracotta)' : 'url(#mlyn-sage)');
-        const strokeCol = isWalnut
-          ? (val === 1 ? '#524942' : '#855E16')
-          : (val === 1 ? '#8F462E' : '#355442');
-
         const rings = [];
         if (isSelected) {
           rings.push(`<circle cx="${x}" cy="${y}" r="17.5" class="mlyn-selected-ring" />`);
@@ -344,17 +507,14 @@ export function mountMlyn(container, { onGameCompleted }) {
         if (isRemovable) {
           rings.push(`<circle cx="${x}" cy="${y}" r="18" class="mlyn-removable-ring" />`);
         }
-        if (isLast && !isSelected && !isRemovable) {
-          rings.push(`<circle cx="${x}" cy="${y}" r="16.2" class="mlyn-last-ring" />`);
+        if (isLastTo && !isSelected && !isRemovable && !isMillNode) {
+          rings.push(`<circle cx="${x}" cy="${y}" r="16.4" class="mlyn-last-ring" />`);
         }
 
         piecesHtml.push(`
-          <g class="mlyn-piece ${isSelected ? 'is-selected' : ''} ${isRemovable ? 'is-removable' : ''}">
+          <g class="mlyn-piece ${isSelected ? 'is-selected' : ''} ${isRemovable ? 'is-removable' : ''} ${isHidden ? 'is-anim-hidden' : ''}" data-piece="${idx}">
             ${rings.join('')}
-            <circle cx="${x + 1.2}" cy="${y + 2.4}" r="13.2" fill="rgba(16, 10, 6, 0.36)" />
-            <circle cx="${x}" cy="${y}" r="13.2" fill="${fillId}" stroke="${strokeCol}" stroke-width="1.4" />
-            <circle cx="${x}" cy="${y}" r="9.4" fill="none" stroke="rgba(255, 250, 240, ${val === 1 && isWalnut ? '0.14' : '0.26'})" stroke-width="1" />
-            <ellipse cx="${x - 3.6}" cy="${y - 4.4}" rx="4.2" ry="2.5" transform="rotate(-24 ${x - 3.6} ${y - 4.4})" fill="rgba(255, 255, 255, ${val === 1 && isWalnut ? '0.2' : '0.35'})" />
+            ${renderPieceVisualSvg(x, y, val, isWalnut)}
           </g>
         `);
       }
@@ -381,7 +541,7 @@ export function mountMlyn(container, { onGameCompleted }) {
     }
 
     return `
-      <svg class="mlyn-svg theme-${boardTheme}" viewBox="0 0 360 360" role="group" aria-label="Hracia doska Mlyn">
+      <svg class="mlyn-svg theme-${boardTheme} ${isAnimating ? 'is-animating' : ''}" viewBox="0 0 360 360" role="group" aria-label="Hracia doska Mlyn">
         <defs>
           <linearGradient id="mlyn-wood-walnut" x1="0%" y1="0%" x2="100%" y2="100%">
             <stop offset="0%" stop-color="#6B4A33" />
@@ -426,6 +586,7 @@ export function mountMlyn(container, { onGameCompleted }) {
         ${highlightMillLines.join('')}
         ${holesHtml.join('')}
         ${piecesHtml.join('')}
+        <g class="mlyn-anim-layer" aria-hidden="true"></g>
         ${hitsHtml.join('')}
       </svg>
     `;
@@ -512,7 +673,7 @@ export function mountMlyn(container, { onGameCompleted }) {
     };
   }
 
-  function render() {
+  function render({ hiddenPieceIdx = -1 } = {}) {
     const cfg = THEME_CONFIG[boardTheme] || THEME_CONFIG.walnut;
     const status = buildStatus();
     const undoAllowed = canUndo(state) && !isBotTurn();
@@ -591,7 +752,7 @@ export function mountMlyn(container, { onGameCompleted }) {
       </div>
 
       <div class="mlyn-board-wrap">
-        ${buildBoardSvg()}
+        ${buildBoardSvg(hiddenPieceIdx)}
       </div>
 
       <div class="action-bar">
@@ -636,9 +797,11 @@ export function mountMlyn(container, { onGameCompleted }) {
     container.querySelectorAll('[data-theme]').forEach((btn) => {
       btn.addEventListener('click', () => {
         playSoftClick();
+        const pendingDone = flushActiveAnimation();
         boardTheme = btn.dataset.theme === 'light' ? 'light' : 'walnut';
         persist();
         render();
+        if (pendingDone) pendingDone();
       });
     });
 
@@ -647,10 +810,12 @@ export function mountMlyn(container, { onGameCompleted }) {
         playSoftClick();
         const nextFlying = btn.dataset.flying === '1';
         if (nextFlying !== state.allowFlying) {
+          const pendingDone = flushActiveAnimation();
           state = { ...state, allowFlying: nextFlying };
           selectedNode = null;
           persist();
           render();
+          if (pendingDone) pendingDone();
         }
       });
     });
@@ -667,10 +832,11 @@ export function mountMlyn(container, { onGameCompleted }) {
     });
 
     document.getElementById('mlyn-undo')?.addEventListener('click', () => {
-      clearBotTimer();
+      cancelPendingWork();
       playSoftClick();
       state = undoMove(state);
       selectedNode = null;
+      lastMove = null;
       completionNotified = Boolean(state.winner);
       persist();
       render();
@@ -683,22 +849,28 @@ export function mountMlyn(container, { onGameCompleted }) {
 
     document.getElementById('mlyn-rules-btn')?.addEventListener('click', () => {
       playSoftClick();
+      const pendingDone = flushActiveAnimation();
       showRulesModal = true;
       render();
+      if (pendingDone) pendingDone();
     });
 
     document.getElementById('mlyn-close-rules')?.addEventListener('click', () => {
       playSoftClick();
+      const pendingDone = flushActiveAnimation();
       showRulesModal = false;
       render();
+      if (pendingDone) pendingDone();
     });
 
     const rulesBackdrop = document.getElementById('mlyn-rules-modal');
     if (rulesBackdrop) {
       rulesBackdrop.addEventListener('click', (e) => {
         if (e.target === rulesBackdrop) {
+          const pendingDone = flushActiveAnimation();
           showRulesModal = false;
           render();
+          if (pendingDone) pendingDone();
         }
       });
     }
@@ -708,6 +880,6 @@ export function mountMlyn(container, { onGameCompleted }) {
   scheduleBotIfNeeded();
 
   return () => {
-    clearBotTimer();
+    cancelPendingWork();
   };
 }

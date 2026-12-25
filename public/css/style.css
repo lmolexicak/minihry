@@ -1268,12 +1268,49 @@ button {
 
 .mlyn-last-ring {
   fill: none;
-  stroke: rgba(248, 232, 189, 0.45);
-  stroke-width: 2;
+  stroke: rgba(248, 232, 189, 0.62);
+  stroke-width: 2.2;
 }
 
 .mlyn-svg.theme-light .mlyn-last-ring {
-  stroke: rgba(138, 124, 106, 0.5);
+  stroke: rgba(112, 95, 74, 0.62);
+}
+
+.mlyn-last-from-ring {
+  fill: rgba(248, 232, 189, 0.08);
+  stroke: rgba(248, 232, 189, 0.55);
+  stroke-width: 1.8;
+  stroke-dasharray: 3.5 3;
+}
+
+.mlyn-svg.theme-light .mlyn-last-from-ring {
+  fill: rgba(112, 95, 74, 0.08);
+  stroke: rgba(112, 95, 74, 0.56);
+}
+
+.mlyn-last-removed-ring {
+  fill: rgba(232, 166, 93, 0.1);
+  stroke: rgba(232, 166, 93, 0.58);
+  stroke-width: 1.8;
+  stroke-dasharray: 3.5 3;
+}
+
+.mlyn-svg.theme-light .mlyn-last-removed-ring {
+  fill: rgba(201, 107, 75, 0.09);
+  stroke: rgba(201, 107, 75, 0.56);
+}
+
+.mlyn-anim-layer {
+  pointer-events: none;
+}
+
+.mlyn-piece.is-anim-hidden {
+  visibility: hidden;
+}
+
+.mlyn-svg.is-animating .mlyn-hit {
+  pointer-events: none;
+  cursor: default;
 }
 
 .mlyn-hit {
@@ -1282,6 +1319,12 @@ button {
 
 .mlyn-hit.is-clickable {
   cursor: pointer;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .mlyn-tray {
+    transition: none;
+  }
 }
 
 .mlyn-rules-list {
