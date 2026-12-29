@@ -12,6 +12,7 @@ import { mountLogik } from './games/logik-ui.js';
 import { mountSudoku } from './games/sudoku-ui.js';
 import { mountMlyn } from './games/mlyn-ui.js';
 import { mountDots } from './games/dots-ui.js';
+import { mountMancala } from './games/mancala-ui.js';
 
 const GAMES = [
   {
@@ -53,6 +54,14 @@ const GAMES = [
     icon: 'dots',
     badgeClass: 'badge-dots',
     mount: mountDots
+  },
+  {
+    id: 'mancala',
+    title: 'Mankala',
+    desc: 'Tradičná strategická hra s rozosievaním kamienkov, extra ťahmi a zajatím. Proti botovi aj pre 2 hráčov.',
+    icon: 'mancala',
+    badgeClass: 'badge-mancala',
+    mount: mountMancala
   }
 ];
 

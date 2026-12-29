@@ -64,6 +64,11 @@
   color: #C99EC0;
 }
 
+:root[data-theme="dark"] .badge-mancala {
+  background: #203234;
+  color: #82B8BA;
+}
+
 :root[data-theme="dark"] .ttt-cell {
   border-color: #3E362E;
 }
@@ -355,6 +360,7 @@ button {
 .badge-sudoku { background: var(--blue-soft); color: var(--blue); }
 .badge-mlyn { background: var(--ochre-soft); color: #8A5E22; }
 .badge-dots { background: #F1E8EE; color: #7F5A76; }
+.badge-mancala { background: #E4EFEF; color: #3D7678; }
 
 .game-card-body {
   flex: 1;
@@ -1574,5 +1580,329 @@ button {
   }
   .dots-box.is-fresh {
     animation: none;
+  }
+}
+
+/* ===========================
+   HRA 6: MANKALA (KALAH)
+   =========================== */
+.mancala-swatch {
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  display: inline-block;
+  flex-shrink: 0;
+}
+
+.mancala-swatch.p1 {
+  background: var(--accent);
+}
+
+.mancala-swatch.p2 {
+  background: var(--terracotta);
+}
+
+.mancala-board-wrap {
+  display: flex;
+  justify-content: center;
+}
+
+/* Mobil na výšku (predvolená vertikálna orientácia):
+   Domček súpera hore, 2 stĺpce po 6 jamiek (ľavý súperov, pravý hráčov), domček hráča dole. */
+.mancala-board {
+  width: 100%;
+  max-width: 390px;
+  background: var(--card);
+  border: 1.5px solid var(--card-border);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-card);
+  padding: 12px;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-template-areas:
+    "s2  s2"
+    "p12 p0"
+    "p11 p1"
+    "p10 p2"
+    "p9  p3"
+    "p8  p4"
+    "p7  p5"
+    "s1  s1";
+  gap: 8px;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+.mancala-board.is-animating {
+  pointer-events: none;
+}
+
+.mancala-store {
+  min-height: 70px;
+  padding: 10px 14px;
+  border-radius: 16px;
+  border: 1.5px solid var(--card-border);
+  background: var(--bg-soft);
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 6px;
+  transition: border-color 0.16s ease, box-shadow 0.16s ease, background-color 0.16s ease, transform 0.14s ease;
+}
+
+.mancala-store.p1 {
+  background: var(--accent-soft);
+  border-color: rgba(94, 133, 107, 0.35);
+}
+
+.mancala-store.p2 {
+  background: var(--terracotta-soft);
+  border-color: rgba(201, 107, 75, 0.35);
+}
+
+.mancala-store.p1.is-turn,
+.mancala-store.p1.is-winner {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 2px rgba(94, 133, 107, 0.22);
+}
+
+.mancala-store.p2.is-turn,
+.mancala-store.p2.is-winner {
+  border-color: var(--terracotta);
+  box-shadow: 0 0 0 2px rgba(201, 107, 75, 0.22);
+}
+
+.mancala-store-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.mancala-store-label {
+  font-size: 0.82rem;
+  font-weight: 700;
+  color: var(--ink-muted);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.mancala-store .mancala-count {
+  font-size: 1.35rem;
+  font-weight: 700;
+  line-height: 1;
+  color: var(--ink);
+  min-width: 28px;
+  text-align: center;
+}
+
+.mancala-pit {
+  min-height: 58px;
+  padding: 8px 12px;
+  border-radius: 16px;
+  border: 1.5px solid var(--card-border);
+  background: var(--bg);
+  color: var(--ink);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  transition: border-color 0.16s ease, box-shadow 0.16s ease, background-color 0.16s ease, transform 0.12s ease;
+}
+
+.mancala-pit.p2 {
+  flex-direction: row-reverse;
+}
+
+.mancala-pit:disabled {
+  cursor: default;
+}
+
+.mancala-pit.is-empty .mancala-count {
+  color: var(--ink-muted);
+  opacity: 0.65;
+}
+
+.mancala-pit.p1.is-playable {
+  border-color: rgba(94, 133, 107, 0.58);
+  background: var(--card);
+  box-shadow: 0 1px 4px rgba(72, 56, 38, 0.06);
+  cursor: pointer;
+}
+
+.mancala-pit.p2.is-playable {
+  border-color: rgba(201, 107, 75, 0.58);
+  background: var(--card);
+  box-shadow: 0 1px 4px rgba(72, 56, 38, 0.06);
+  cursor: pointer;
+}
+
+@media (hover: hover) {
+  .mancala-pit.p1.is-playable:hover {
+    border-color: var(--accent);
+    background: var(--accent-soft);
+    transform: translateY(-1px);
+  }
+  .mancala-pit.p2.is-playable:hover {
+    border-color: var(--terracotta);
+    background: var(--terracotta-soft);
+    transform: translateY(-1px);
+  }
+}
+
+.mancala-pit.is-playable:active {
+  transform: scale(0.97);
+}
+
+.mancala-pit.is-playable:focus-visible {
+  outline: 2.5px solid var(--ochre);
+  outline-offset: 2px;
+}
+
+.mancala-pit .mancala-count {
+  font-size: 1.05rem;
+  font-weight: 700;
+  line-height: 1;
+  min-width: 24px;
+  text-align: center;
+  flex-shrink: 0;
+}
+
+.mancala-pebbles {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  align-content: center;
+  justify-content: center;
+  gap: 4px;
+  flex: 1;
+  min-height: 24px;
+}
+
+.mancala-pebbles.is-store {
+  justify-content: flex-start;
+  gap: 4px;
+  min-height: 18px;
+}
+
+.mancala-pebble {
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  display: inline-block;
+  flex-shrink: 0;
+  box-shadow: inset 0 -1px 1px rgba(0, 0, 0, 0.14);
+}
+
+.mancala-pebble.tone-0 { background: var(--accent); }
+.mancala-pebble.tone-1 { background: var(--terracotta); }
+.mancala-pebble.tone-2 { background: var(--ochre); }
+.mancala-pebble.tone-3 { background: var(--blue); }
+.mancala-pebble.tone-4 { background: #9B856A; }
+
+/* Animácia krokového rozosievania a zvýraznenia */
+.mancala-pit.is-source {
+  border-style: dashed;
+  border-color: var(--ink-muted);
+  opacity: 0.78;
+}
+
+.mancala-pit.is-active-step,
+.mancala-store.is-active-step {
+  border-color: var(--ochre) !important;
+  background: var(--ochre-soft) !important;
+  box-shadow: 0 0 0 3px rgba(212, 155, 56, 0.28) !important;
+  transform: scale(1.03);
+}
+
+.mancala-pit.is-capture,
+.mancala-store.is-capture {
+  border-color: var(--ochre) !important;
+  box-shadow: 0 0 0 3px rgba(212, 155, 56, 0.34) !important;
+}
+
+.mancala-pit.is-last,
+.mancala-store.is-last {
+  box-shadow: 0 0 0 2px rgba(212, 155, 56, 0.38);
+}
+
+/* Desktop / širšie displeje: klasická horizontálna orientácia */
+@media (min-width: 600px) {
+  .mancala-board {
+    max-width: 100%;
+    padding: 14px;
+    grid-template-columns: 1.25fr repeat(6, minmax(0, 1fr)) 1.25fr;
+    grid-template-rows: repeat(2, minmax(92px, 1fr));
+    grid-template-areas:
+      "s2 p12 p11 p10 p9 p8 p7 s1"
+      "s2 p0  p1  p2  p3 p4 p5 s1";
+    gap: 8px;
+  }
+
+  .mancala-store {
+    min-height: 0;
+    padding: 10px 8px;
+    align-items: center;
+    text-align: center;
+  }
+
+  .mancala-store-head {
+    flex-direction: column;
+    gap: 4px;
+  }
+
+  .mancala-store-label {
+    font-size: 0.74rem;
+    max-width: 100%;
+  }
+
+  .mancala-pebbles.is-store {
+    justify-content: center;
+    align-content: center;
+  }
+
+  .mancala-pit,
+  .mancala-pit.p2 {
+    min-height: 0;
+    padding: 8px 5px;
+    flex-direction: column;
+    justify-content: space-between;
+  }
+
+  .mancala-pit.p2 {
+    flex-direction: column-reverse;
+  }
+
+  .mancala-pebble {
+    width: 8px;
+    height: 8px;
+  }
+}
+
+.mancala-rules-list {
+  margin: 0;
+  padding-left: 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  color: var(--ink-muted);
+  font-size: 0.92rem;
+}
+
+.mancala-rules-list strong {
+  color: var(--ink);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .mancala-store,
+  .mancala-pit {
+    transition: none;
+  }
+  .mancala-pit.is-active-step,
+  .mancala-store.is-active-step,
+  .mancala-pit.is-playable:hover,
+  .mancala-pit.is-playable:active {
+    transform: none;
   }
 }

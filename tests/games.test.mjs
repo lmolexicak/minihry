@@ -48,6 +48,15 @@ import {
   getVerticalCount
 } from '../public/js/games/dots-engine.js';
 
+import {
+  P1_STORE,
+  P2_STORE,
+  applyMove as applyMancalaMove,
+  chooseBotMove as chooseMancalaBotMove,
+  createMancalaState,
+  getLegalMoves as getMancalaLegalMoves
+} from '../public/js/games/mancala-engine.js';
+
 test('Piškvorky+: predvolené dĺžky výherného radu', () => {
   assert.equal(getDefaultWinLength(3, 1), 3);
   assert.equal(getDefaultWinLength(5, 1), 4);
@@ -474,4 +483,99 @@ test('Bodky a štvorčeky: kompletná partia skončí výhrou alebo remízou so 
   assert.ok(state.winner === 1 || state.winner === 2 || state.winner === 'draw');
   assert.equal(state.scores[1] + state.scores[2], 16);
   assert.equal(getAvailableEdges(state).length, 0);
+});
+
+test('Mankala: počiatočný stav, extra ťah a preskočenie súperovho domčeka', () => {
+  const s0 = createMancalaState({ playerCount: 2 });
+  assert.equal(s0.pits.length, 14);
+  assert.equal(s0.pits.reduce((a, b) => a + b, 0), 48);
+  assert.equal(s0.pits[P1_STORE], 0);
+  assert.equal(s0.pits[P2_STORE], 0);
+
+  // Hráč 1 z jamky 2 (4 kamienky) -> 3, 4, 5, 6 (vlastný domček) => extra ťah
+  const s1 = applyMancalaMove(s0, 2);
+  assert.deepEqual(s1.lastMove.steps, [3, 4, 5, 6]);
+  assert.equal(s1.lastMove.extraTurn, true);
+  assert.equal(s1.currentPlayer, 1);
+  assert.equal(s1.pits[P1_STORE], 1);
+
+  // Preskočenie súperovho domčeka (index 13): hráč 1 má 9 kamienkov v jamke 5
+  const skipState = {
+    ...createMancalaState({ playerCount: 2 }),
+    pits: [1, 1, 0, 0, 0, 9, 0, 1, 1, 1, 1, 1, 1, 0],
+    currentPlayer: 1
+  };
+  const afterSkip = applyMancalaMove(skipState, 5);
+  assert.deepEqual(afterSkip.lastMove.steps, [6, 7, 8, 9, 10, 11, 12, 0, 1]);
+  assert.equal(afterSkip.pits[P2_STORE], 0);
+  assert.equal(afterSkip.pits[P1_STORE], 1);
+  assert.equal(afterSkip.pits[0], 2);
+  assert.equal(afterSkip.pits[1], 2);
+  assert.equal(afterSkip.currentPlayer, 2);
+});
+
+test('Mankala: zajatie pri dopade do prázdnej vlastnej jamky a bez zajatia pri prázdnej protiľahlej', () => {
+  // Hráč 1 z jamky 0 (2 kamienky) -> dopadne do prázdnej jamky 2, protiľahlá jamka 10 má 5 kamienkov
+  const captureState = {
+    ...createMancalaState({ playerCount: 2 }),
+    pits: [2, 1, 0, 1, 1, 1, 0, 1, 1, 1, 5, 1, 1, 0],
+    currentPlayer: 1
+  };
+  const afterCap = applyMancalaMove(captureState, 0);
+  assert.equal(afterCap.lastMove.captured, 6);
+  assert.equal(afterCap.lastMove.capturedFrom, 10);
+  assert.equal(afterCap.pits[2], 0);
+  assert.equal(afterCap.pits[10], 0);
+  assert.equal(afterCap.pits[P1_STORE], 6);
+  assert.equal(afterCap.currentPlayer, 2);
+
+  // Protiľahlá jamka 10 je prázdna -> zajatie nenastane
+  const noCapState = {
+    ...createMancalaState({ playerCount: 2 }),
+    pits: [2, 1, 0, 1, 1, 1, 0, 1, 1, 1, 0, 1, 1, 0],
+    currentPlayer: 1
+  };
+  const afterNoCap = applyMancalaMove(noCapState, 0);
+  assert.equal(afterNoCap.lastMove.captured, 0);
+  assert.equal(afterNoCap.pits[2], 1);
+  assert.equal(afterNoCap.pits[P1_STORE], 0);
+});
+
+test('Mankala: koniec hry so zhrnutím zvyšných kamienkov a remízou', () => {
+  // Hráč 1 vyprázdni poslednú jamku 5 (1 kamienok do domčeka 6) -> hráč 2 získa zvyšných 4 kamienkov
+  const endState = {
+    ...createMancalaState({ playerCount: 2 }),
+    pits: [0, 0, 0, 0, 0, 1, 23, 1, 1, 1, 1, 0, 0, 20],
+    currentPlayer: 1
+  };
+  const finished = applyMancalaMove(endState, 5);
+  assert.equal(finished.winner, 'draw');
+  assert.equal(finished.pits[P1_STORE], 24);
+  assert.equal(finished.pits[P2_STORE], 24);
+  assert.equal(finished.lastMove.endedByEmptySide, true);
+  assert.equal(getMancalaLegalMoves(finished).length, 0);
+});
+
+test('Mankala: Minimax bot nájde zjavné zajatie a kompletná partia skončí korektne', () => {
+  // Bot (hráč 2) má možnosť zajať 10 súperových kamienkov ťahom z jamky 7 (1 kamienok -> prázdna 8, protiľahlá 4 má 10)
+  const tacticState = {
+    ...createMancalaState({ playerCount: 1, botDifficulty: 'hard' }),
+    pits: [1, 1, 1, 1, 10, 1, 5, 1, 0, 1, 1, 1, 2, 5],
+    currentPlayer: 2
+  };
+  const best = chooseMancalaBotMove(tacticState, 'hard', () => 0);
+  assert.equal(best, 7);
+
+  // Kompletná partia bot vs bot
+  let state = createMancalaState({ playerCount: 1, botDifficulty: 'hard' });
+  let turns = 0;
+  while (!state.winner && turns < 200) {
+    const diff = state.currentPlayer === 1 ? 'easy' : 'hard';
+    const pit = chooseMancalaBotMove(state, diff, () => 0.4);
+    assert.notEqual(pit, null);
+    state = applyMancalaMove(state, pit);
+    turns++;
+  }
+  assert.ok(state.winner === 1 || state.winner === 2 || state.winner === 'draw');
+  assert.equal(state.pits[P1_STORE] + state.pits[P2_STORE], 48);
 });

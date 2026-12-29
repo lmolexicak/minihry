@@ -1,5 +1,7 @@
 # Čo je nové — Minihry
 
+- **v1.3.0 (2026-12-29):** Pridaná 6. hra **Mankala (Kalah)** s responzívnou doskou (vertikálna na mobile, horizontálna na desktope), krokovým rozosievaním kamienkov, pravidlami extra ťahu a zajatia, Minimax botom (*Ľahký* / *Ťažký*), režimom pre 2 hráčov a stručnými pravidlami.
+
 - **v1.2.0 (2026-12-29):** Pridaná 5. hra **Bodky a štvorčeky** (mriežky 4×4 a 6×6) s interaktívnou SVG plochou a širokými dotykovými zónami pre mobil, režimom proti botovi (*Ľahký* / *Ťažký*) aj pre 2 hráčov, jemným zvýraznením posledného ťahu a stručnými pravidlami.
 
 - **v1.1.2 (2026-12-25):** Pridané jemné pokojné animácie pohybu, kladenia a odoberania kolíkov a tichá stopa posledného ťahu v hre **Mlyn** (vrátane plynulého dvojfázového tempa bota pri mlyne a podpory `prefers-reduced-motion`).

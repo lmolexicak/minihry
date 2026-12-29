@@ -1,4 +1,4 @@
-const CACHE_NAME = 'minihry-v10';
+const CACHE_NAME = 'minihry-v11';
 
 const PRECACHE_ASSETS = [
   '/',
@@ -6,8 +6,8 @@ const PRECACHE_ASSETS = [
   '/favicon.svg',
   '/icons/icon-192.png',
   '/icons/icon-512.png',
-  '/css/style.css?v=8',
-  '/js/app.js?v=8',
+  '/css/style.css?v=9',
+  '/js/app.js?v=9',
   '/js/storage.js',
   '/js/sound.js',
   '/js/icons-svg.js',
@@ -20,7 +20,9 @@ const PRECACHE_ASSETS = [
   '/js/games/mlyn-engine.js',
   '/js/games/mlyn-ui.js',
   '/js/games/dots-engine.js',
-  '/js/games/dots-ui.js'
+  '/js/games/dots-ui.js',
+  '/js/games/mancala-engine.js',
+  '/js/games/mancala-ui.js'
 ];
 
 function cleanResponse(response) {
