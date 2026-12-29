@@ -59,6 +59,11 @@
   color: #E5B968;
 }
 
+:root[data-theme="dark"] .badge-dots {
+  background: #342731;
+  color: #C99EC0;
+}
+
 :root[data-theme="dark"] .ttt-cell {
   border-color: #3E362E;
 }
@@ -349,6 +354,7 @@ button {
 .badge-logik { background: var(--terracotta-soft); color: var(--terracotta); }
 .badge-sudoku { background: var(--blue-soft); color: var(--blue); }
 .badge-mlyn { background: var(--ochre-soft); color: #8A5E22; }
+.badge-dots { background: #F1E8EE; color: #7F5A76; }
 
 .game-card-body {
   flex: 1;
@@ -1339,4 +1345,234 @@ button {
 
 .mlyn-rules-list strong {
   color: var(--ink);
+}
+
+/* ===========================
+   HRA 5: BODKY A ŠTVORČEKY
+   =========================== */
+.dots-scoreboard {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.dots-score-card {
+  background: var(--card);
+  border: 1.5px solid var(--card-border);
+  border-radius: var(--radius-md);
+  padding: 9px 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  transition: border-color 0.15s ease, box-shadow 0.15s ease, background-color 0.15s ease;
+}
+
+.dots-score-card.p1.active,
+.dots-score-card.p1.winner {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 2px rgba(94, 133, 107, 0.16);
+}
+
+.dots-score-card.p2.active,
+.dots-score-card.p2.winner {
+  border-color: var(--terracotta);
+  box-shadow: 0 0 0 2px rgba(201, 107, 75, 0.16);
+}
+
+.dots-score-head {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  font-size: 0.85rem;
+}
+
+.dots-score-name {
+  font-weight: 700;
+  color: var(--ink);
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.dots-score-foot {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.dots-score-val {
+  font-size: 1.45rem;
+  font-weight: 700;
+  line-height: 1.1;
+  color: var(--ink);
+}
+
+.dots-turn-pill {
+  font-size: 0.74rem;
+  font-weight: 600;
+  padding: 2px 7px;
+  border-radius: 999px;
+  background: var(--bg-soft);
+  color: var(--ink-muted);
+}
+
+.dots-score-card.p1.active .dots-turn-pill {
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+
+.dots-score-card.p2.active .dots-turn-pill {
+  background: var(--terracotta-soft);
+  color: var(--terracotta);
+}
+
+.dots-swatch {
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  display: inline-block;
+  flex-shrink: 0;
+}
+
+.dots-swatch.p1 {
+  background: var(--accent);
+}
+
+.dots-swatch.p2 {
+  background: var(--terracotta);
+}
+
+.dots-board-wrap {
+  display: flex;
+  justify-content: center;
+}
+
+.dots-svg {
+  width: 100%;
+  max-width: 420px;
+  aspect-ratio: 1 / 1;
+  display: block;
+  background: var(--card);
+  border: 1.5px solid var(--card-border);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-card);
+  user-select: none;
+  -webkit-user-select: none;
+  touch-action: manipulation;
+}
+
+.dots-guide {
+  stroke: var(--card-border);
+  stroke-width: 1.6;
+  stroke-dasharray: 3 5;
+  stroke-linecap: round;
+  opacity: 0.75;
+}
+
+.dots-edge {
+  stroke-linecap: round;
+}
+
+.dots-edge.p1 {
+  stroke: var(--accent);
+}
+
+.dots-edge.p2 {
+  stroke: var(--terracotta);
+}
+
+.dots-last-glow {
+  stroke-linecap: round;
+  opacity: 0.28;
+}
+
+.dots-last-glow.p1 {
+  stroke: var(--accent);
+}
+
+.dots-last-glow.p2 {
+  stroke: var(--terracotta);
+}
+
+.dots-box.p1 {
+  fill: var(--accent-soft);
+}
+
+.dots-box.p2 {
+  fill: var(--terracotta-soft);
+}
+
+.dots-box.is-fresh {
+  animation: dotsBoxPop 0.22s ease-out;
+}
+
+@keyframes dotsBoxPop {
+  from {
+    opacity: 0.25;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+.dots-dot {
+  fill: var(--ink);
+  pointer-events: none;
+}
+
+.dots-hit-group {
+  cursor: pointer;
+  outline: none;
+}
+
+.dots-hit-area {
+  stroke: transparent;
+  stroke-linecap: round;
+}
+
+.dots-hit-preview {
+  stroke-linecap: round;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.12s ease;
+}
+
+.dots-hit-preview.p1 {
+  stroke: var(--accent);
+}
+
+.dots-hit-preview.p2 {
+  stroke: var(--terracotta);
+}
+
+@media (hover: hover) {
+  .dots-hit-group:hover .dots-hit-preview {
+    opacity: 0.35;
+  }
+}
+
+.dots-hit-group:focus-visible .dots-hit-preview {
+  opacity: 0.5;
+}
+
+.dots-rules-list {
+  margin: 0;
+  padding-left: 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  color: var(--ink-muted);
+  font-size: 0.92rem;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .dots-score-card,
+  .dots-hit-preview {
+    transition: none;
+  }
+  .dots-box.is-fresh {
+    animation: none;
+  }
 }

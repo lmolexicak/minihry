@@ -11,6 +11,7 @@ import { mountTicTacToe } from './games/tictactoe-ui.js';
 import { mountLogik } from './games/logik-ui.js';
 import { mountSudoku } from './games/sudoku-ui.js';
 import { mountMlyn } from './games/mlyn-ui.js';
+import { mountDots } from './games/dots-ui.js';
 
 const GAMES = [
   {
@@ -44,6 +45,14 @@ const GAMES = [
     icon: 'mlyn',
     badgeClass: 'badge-mlyn',
     mount: mountMlyn
+  },
+  {
+    id: 'dots',
+    title: 'Bodky a štvorčeky',
+    desc: 'Spájaj susedné bodky a uzatváraj štvorčeky na ploche 4×4 alebo 6×6. Proti botovi aj pre 2 hráčov.',
+    icon: 'dots',
+    badgeClass: 'badge-dots',
+    mount: mountDots
   }
 ];
 

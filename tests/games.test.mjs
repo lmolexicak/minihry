@@ -37,6 +37,17 @@ import {
   undoMove as undoMlynMove
 } from '../public/js/games/mlyn-engine.js';
 
+import {
+  applyMove as applyDotsMove,
+  chooseBotMove as chooseDotsBotMove,
+  countBoxSides,
+  createDotsState,
+  getAdjacentBoxes,
+  getAvailableEdges,
+  getHorizontalCount,
+  getVerticalCount
+} from '../public/js/games/dots-engine.js';
+
 test('Piškvorky+: predvolené dĺžky výherného radu', () => {
   assert.equal(getDefaultWinLength(3, 1), 3);
   assert.equal(getDefaultWinLength(5, 1), 4);
@@ -354,4 +365,113 @@ test('Mlyn: bot Sova vždy uzavrie dostupný mlyn', () => {
   };
   const slideMove = chooseMlynBotMove(moveState, 'owl');
   assert.deepEqual(slideMove, { type: 'move', from: 13, to: 5 });
+});
+
+test('Bodky a štvorčeky: geometria 4x4 a 6x6, uzavretie 1 aj 2 štvorčekov a ťah znova', () => {
+  const s4 = createDotsState({ size: 4, playerCount: 2 });
+  assert.equal(s4.hEdges.length, getHorizontalCount(4));
+  assert.equal(s4.hEdges.length, 20);
+  assert.equal(s4.vEdges.length, getVerticalCount(4));
+  assert.equal(s4.vEdges.length, 20);
+  assert.equal(s4.boxes.length, 16);
+
+  const s6 = createDotsState({ size: 6, playerCount: 1, botDifficulty: 'hard' });
+  assert.equal(s6.hEdges.length, 42);
+  assert.equal(s6.vEdges.length, 42);
+  assert.equal(s6.boxes.length, 36);
+
+  // Hráč 1 zahrá neuzatvárajúcu hranu -> striedanie na hráča 2
+  let state = applyDotsMove(s4, { type: 'h', index: 0 }); // horná hrana štvorčeka (0,0)
+  assert.equal(state.currentPlayer, 2);
+  assert.equal(state.scores[1], 0);
+
+  // Pripravíme dva susedné štvorčeky (0,0) a (0,1), ktorým chýba iba spoločná zvislá hrana v[1]
+  // Štvorček (0,0): h[0], h[4], v[0], v[1]
+  // Štvorček (0,1): h[1], h[5], v[1], v[2]
+  state = applyDotsMove(state, { type: 'h', index: 4 }); // hráč 2
+  state = applyDotsMove(state, { type: 'v', index: 0 }); // hráč 1
+  state = applyDotsMove(state, { type: 'h', index: 1 }); // hráč 2
+  state = applyDotsMove(state, { type: 'h', index: 5 }); // hráč 1
+  state = applyDotsMove(state, { type: 'v', index: 2 }); // hráč 2 -> teraz ide hráč 1
+  assert.equal(state.currentPlayer, 1);
+
+  // Hráč 1 zahrá spoločnú hranu v[1] -> uzavrie oba štvorčeky naraz a zostáva na ťahu
+  state = applyDotsMove(state, { type: 'v', index: 1 });
+  assert.equal(state.scores[1], 2);
+  assert.equal(state.boxes[0], 1);
+  assert.equal(state.boxes[1], 1);
+  assert.deepEqual(state.lastMove.closedBoxes, [0, 1]);
+  assert.equal(state.currentPlayer, 1);
+});
+
+test('Bodky a štvorčeky: ťažký bot uzavrie štvorček, inak hrá bezpečne a obetuje najkratšiu reťaz', () => {
+  // 1) Pravidlo 1: existuje štvorček s 3 stranami -> bot (ľahký aj ťažký) ho musí uzavrieť
+  let s = createDotsState({ size: 4, playerCount: 1, botDifficulty: 'hard' });
+  s.hEdges[0] = 1;
+  s.hEdges[4] = 2;
+  s.vEdges[0] = 1;
+  s.currentPlayer = 2;
+
+  const hardClose = chooseDotsBotMove(s, 'hard', () => 0);
+  const easyClose = chooseDotsBotMove(s, 'easy', () => 0);
+  assert.deepEqual(hardClose, { type: 'v', index: 1 });
+  assert.deepEqual(easyClose, { type: 'v', index: 1 });
+
+  // 2) Pravidlo 2: ťažký bot sa vyhne vytvoreniu 3. strany, ak existujú bezpečné hrany
+  let sSafe = createDotsState({ size: 4, playerCount: 1, botDifficulty: 'hard' });
+  sSafe.hEdges[0] = 1;
+  sSafe.vEdges[0] = 1; // štvorček 0 má 2 strany -> hrany h[4] a v[1] sú nebezpečné
+  sSafe.currentPlayer = 2;
+  for (let i = 0; i < 15; i++) {
+    const move = chooseDotsBotMove(sSafe, 'hard');
+    const adj = getAdjacentBoxes(4, move);
+    for (const b of adj) {
+      assert.notEqual(countBoxSides(sSafe.hEdges, sSafe.vEdges, 4, b), 2);
+    }
+  }
+
+  // 3) Pravidlo 3: keď sú všetky voľné hrany nebezpečné, ťažký bot otvorí najkratšiu reťaz
+  // Vytvoríme 4x4 dosku, kde všetky štvorčeky sú uzavreté okrem:
+  // - 1 izolovaného štvorčeka (box 0, s 2 stranami) -> obetuje 1 štvorček
+  // - 2-štvorčekovej reťaze (box 14 a box 15, obe po 2 stranách so spoločnou voľnou hranou) -> obetuje 2 štvorčeky
+  const sChain = createDotsState({ size: 4, playerCount: 1, botDifficulty: 'hard' });
+  sChain.hEdges.fill(1);
+  sChain.vEdges.fill(1);
+  sChain.boxes.fill(1);
+
+  // Otvoríme box 0 (r=0,c=0): uvoľníme h[0] a v[0] (2 strany zostávajú -> reťaz dĺžky 1)
+  sChain.boxes[0] = 0;
+  sChain.hEdges[0] = 0;
+  sChain.vEdges[0] = 0;
+
+  // Otvoríme box 14 (r=3,c=2) a box 15 (r=3,c=3) ako 2-box reťaz:
+  // spoločná hrana medzi (3,2) a (3,3) je v[3*5 + 3] = v[18]
+  // vonkajšia hrana box 14: h[4*4 + 2] = h[18]
+  // vonkajšia hrana box 15: v[3*5 + 4] = v[19]
+  sChain.boxes[14] = 0;
+  sChain.boxes[15] = 0;
+  sChain.vEdges[18] = 0;
+  sChain.hEdges[18] = 0;
+  sChain.vEdges[19] = 0;
+  sChain.currentPlayer = 2;
+
+  const sacrifice = chooseDotsBotMove(sChain, 'hard', () => 0);
+  const isShortChain =
+    (sacrifice.type === 'h' && sacrifice.index === 0) ||
+    (sacrifice.type === 'v' && sacrifice.index === 0);
+  assert.equal(isShortChain, true, `Očakával sa výber najkratšej reťaze (box 0), ale bot zvolil ${JSON.stringify(sacrifice)}`);
+});
+
+test('Bodky a štvorčeky: kompletná partia skončí výhrou alebo remízou so správnym súčtom bodov', () => {
+  let state = createDotsState({ size: 4, playerCount: 1, botDifficulty: 'hard' });
+  let steps = 0;
+  while (!state.winner && steps < 100) {
+    const move = chooseDotsBotMove(state, 'hard', () => 0.25);
+    assert.ok(move);
+    state = applyDotsMove(state, move);
+    steps++;
+  }
+  assert.ok(state.winner === 1 || state.winner === 2 || state.winner === 'draw');
+  assert.equal(state.scores[1] + state.scores[2], 16);
+  assert.equal(getAvailableEdges(state).length, 0);
 });

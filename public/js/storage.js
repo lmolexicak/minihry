@@ -66,10 +66,11 @@ export function loadStats() {
       tictactoe: 0,
       logik: 0,
       sudoku: 0,
-      mlyn: 0
+      mlyn: 0,
+      dots: 0
     });
   } catch {
-    return { tictactoe: 0, logik: 0, sudoku: 0, mlyn: 0 };
+    return { tictactoe: 0, logik: 0, sudoku: 0, mlyn: 0, dots: 0 };
   }
 }
 
@@ -85,7 +86,7 @@ export function incrementGameStat(gameId) {
 }
 
 export function resetAllProgress() {
-  ['tictactoe', 'logik', 'sudoku', 'mlyn'].forEach((id) => clearGameState(id));
+  ['tictactoe', 'logik', 'sudoku', 'mlyn', 'dots'].forEach((id) => clearGameState(id));
   try {
     localStorage.removeItem(STATS_KEY);
   } catch {
